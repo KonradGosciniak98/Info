@@ -44,6 +44,11 @@
     </dl>
 </div>
 <div>
-    <a asp-action="Edit" class="btn btn-warning" asp-route-id="@Model?.CategoryId">Edycja</a>
+    @{
+        if (User.IsInRole("admin"))
+        {
+            <a asp-action="Edit" class="btn btn-warning" asp-route-id="@Model?.CategoryId">Edycja</a>
+        }
+    }
     <a asp-action="Index" class="btn btn-light">Powrót do listy</a>
 </div>

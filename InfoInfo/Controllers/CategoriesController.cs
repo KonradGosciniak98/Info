@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using InfoInfo.Data;
@@ -5,6 +6,7 @@ using InfoInfo.Models;
 
 namespace InfoInfo.Controllers
 {
+    [Authorize(Roles = "admin, author")]
     public class CategoriesController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -42,12 +44,14 @@ namespace InfoInfo.Controllers
         }
 
         // GET: Categories/Create
+        [Authorize(Roles = "admin")]
         public IActionResult Create()
         {
             return View(new Category());
         }
 
         // POST: Categories/Create
+        [Authorize(Roles = "admin")]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("Name,Description,Icon,Active,Display")] Category category)
@@ -75,6 +79,7 @@ namespace InfoInfo.Controllers
         }
 
         // GET: Categories/Edit/5
+        [Authorize(Roles = "admin")]
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null)
@@ -91,6 +96,7 @@ namespace InfoInfo.Controllers
         }
 
         // POST: Categories/Edit/5
+        [Authorize(Roles = "admin")]
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, [Bind("CategoryId,Name,Description,Icon,Active,Display")] Category category)
@@ -135,6 +141,7 @@ namespace InfoInfo.Controllers
         }
 
         // GET: Categories/Delete/5
+        [Authorize(Roles = "admin")]
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null)
@@ -154,6 +161,7 @@ namespace InfoInfo.Controllers
         }
 
         // POST: Categories/Delete/5
+        [Authorize(Roles = "admin")]
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)

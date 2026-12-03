@@ -6,9 +6,14 @@
 
 <h1 class="text-primary">Lista kategorii</h1>
 
-<p>
-    <a asp-action="Create" class="btn btn-warning">Nowa kategoria</a>
-</p>
+@{
+    if (User.IsInRole("admin"))
+    {
+        <p>
+            <a asp-action="Create" class="btn btn-warning">Nowa kategoria</a>
+        </p>
+    }
+}
 <table class="table">
     <thead>
         <tr>
@@ -52,18 +57,23 @@
                 @Html.DisplayFor(modelItem => item.Display)
             </td>
             <td class="text-nowrap">
-                <a class="btn btn-outline-warning rounded-circle my-1" title="Edycja" aria-label="Edytuj kategorię @item.Name"
-                   asp-action="Edit" asp-route-id="@item.CategoryId">
-                    <i class="bi bi-pen-fill" aria-hidden="true"></i>
-                </a>
                 <a class="btn btn-outline-primary rounded-circle my-1" title="Szczegóły" aria-label="Szczegóły kategorii @item.Name"
                    asp-action="Details" asp-route-id="@item.CategoryId">
                     <i class="bi bi-eye" aria-hidden="true"></i>
                 </a>
-                <a class="btn btn-outline-danger rounded-circle my-1" title="Usuwanie" aria-label="Usuń kategorię @item.Name"
-                   asp-action="Delete" asp-route-id="@item.CategoryId">
-                    <i class="bi bi-trash" aria-hidden="true"></i>
-                </a>
+                @{
+                    if (User.IsInRole("admin"))
+                    {
+                        <a class="btn btn-outline-warning rounded-circle my-1" title="Edycja" aria-label="Edytuj kategorię @item.Name"
+                           asp-action="Edit" asp-route-id="@item.CategoryId">
+                            <i class="bi bi-pen-fill" aria-hidden="true"></i>
+                        </a>
+                        <a class="btn btn-outline-danger rounded-circle my-1" title="Usuwanie" aria-label="Usuń kategorię @item.Name"
+                           asp-action="Delete" asp-route-id="@item.CategoryId">
+                            <i class="bi bi-trash" aria-hidden="true"></i>
+                        </a>
+                    }
+                }
             </td>
         </tr>
 }
