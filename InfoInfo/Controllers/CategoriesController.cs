@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using InfoInfo.Data;
@@ -21,7 +17,9 @@ namespace InfoInfo.Controllers
         // GET: Categories
         public async Task<IActionResult> Index()
         {
-            return View(await _context.Categories.ToListAsync());
+            return View(await _context.Categories
+                .AsNoTracking()
+                .ToListAsync());
         }
 
         // GET: Categories/Details/5
@@ -33,6 +31,7 @@ namespace InfoInfo.Controllers
             }
 
             var category = await _context.Categories
+                .AsNoTracking()
                 .FirstOrDefaultAsync(m => m.CategoryId == id);
             if (category == null)
             {
@@ -51,15 +50,28 @@ namespace InfoInfo.Controllers
         // POST: Categories/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("CategoryId,Name,Description,Icon,Active,Display")] Category category)
+        public async Task<IActionResult> Create([Bind("Name,Description,Icon,Active,Display")] Category category)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
-                _context.Add(category);
-                await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(Index));
+                return View(category);
             }
-            return View(category);
+
+            category.Name = category.Name.Trim();
+
+            if (await CategoryNameExistsAsync(category.Name))
+            {
+                ModelState.AddModelError(
+                    nameof(Category.Name),
+                    "Kategoria o takiej nazwie już istnieje.");
+
+                return View(category);
+            }
+
+            _context.Add(category);
+            await _context.SaveChangesAsync();
+
+            return RedirectToAction(nameof(Index));
         }
 
         // GET: Categories/Edit/5
@@ -88,27 +100,38 @@ namespace InfoInfo.Controllers
                 return NotFound();
             }
 
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
-                try
-                {
-                    _context.Update(category);
-                    await _context.SaveChangesAsync();
-                }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!CategoryExists(category.CategoryId))
-                    {
-                        return NotFound();
-                    }
-                    else
-                    {
-                        throw;
-                    }
-                }
-                return RedirectToAction(nameof(Index));
+                return View(category);
             }
-            return View(category);
+
+            category.Name = category.Name.Trim();
+
+            if (await CategoryNameExistsAsync(category.Name, category.CategoryId))
+            {
+                ModelState.AddModelError(
+                    nameof(Category.Name),
+                    "Kategoria o takiej nazwie już istnieje.");
+
+                return View(category);
+            }
+
+            try
+            {
+                _context.Update(category);
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                if (!await CategoryExistsAsync(category.CategoryId))
+                {
+                    return NotFound();
+                }
+
+                throw;
+            }
+
+            return RedirectToAction(nameof(Index));
         }
 
         // GET: Categories/Delete/5
@@ -120,6 +143,7 @@ namespace InfoInfo.Controllers
             }
 
             var category = await _context.Categories
+                .AsNoTracking()
                 .FirstOrDefaultAsync(m => m.CategoryId == id);
             if (category == null)
             {
@@ -135,18 +159,38 @@ namespace InfoInfo.Controllers
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var category = await _context.Categories.FindAsync(id);
-            if (category != null)
+            if (category == null)
             {
-                _context.Categories.Remove(category);
+                return NotFound();
             }
 
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
+            try
+            {
+                _context.Categories.Remove(category);
+                await _context.SaveChangesAsync();
+
+                return RedirectToAction(nameof(Index));
+            }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    "Nie można usunąć kategorii, ponieważ są do niej przypisane teksty.");
+
+                return View("Delete", category);
+            }
         }
 
-        private bool CategoryExists(int id)
+        private async Task<bool> CategoryExistsAsync(int id)
         {
-            return _context.Categories.Any(e => e.CategoryId == id);
+            return await _context.Categories.AnyAsync(c => c.CategoryId == id);
+        }
+
+        private async Task<bool> CategoryNameExistsAsync(string name, int? excludedId = null)
+        {
+            return await _context.Categories.AnyAsync(c =>
+                c.Name == name &&
+                (!excludedId.HasValue || c.CategoryId != excludedId.Value));
         }
     }
 }

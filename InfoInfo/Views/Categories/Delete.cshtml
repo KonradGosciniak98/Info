@@ -4,11 +4,26 @@
     ViewData["Title"] = "Usuwanie kategorii";
 }
 
-<h1 class="text-primary">Usuwanie</h1>
+<h1 class="text-primary">Usuwanie kategorii</h1>
 
-<h5 class="alert alert-danger" role="alert">Czy na pewno chcesz usunąć kategorię @Model.Name?</h5>
+@if (ViewData.ModelState.ErrorCount > 0)
+{
+    <div class="alert alert-danger d-flex align-items-start" role="alert">
+        <i class="bi bi-exclamation-octagon-fill me-3" aria-hidden="true"></i>
+        <div asp-validation-summary="ModelOnly" class="mb-0">
+        </div>
+    </div>
+}
+else
+{
+    <div class="alert alert-warning" role="alert">
+        <i class="bi bi-question-octagon-fill me-3" aria-hidden="true"></i>
+        Czy na pewno chcesz usunąć kategorię <strong>@Model.Name</strong>?
+    </div>
+}
+
 <div>
-    <h4 class="text-success">Kategoria</h4>
+    <h4 class="text-success">@Model.Name</h4>
     <hr />
     <dl class="row">
         <dt class="col-sm-2">
@@ -45,7 +60,13 @@
 
     <form asp-action="Delete" method="post">
         <input type="hidden" asp-for="CategoryId" />
-        <input type="submit" value="Usuń" class="btn btn-danger" />
+        @if (ViewData.ModelState.ErrorCount == 0)
+        {
+            <button type="submit" class="btn btn-danger">
+                <i class="bi bi-trash-fill me-2" aria-hidden="true"></i>
+                Usuń
+            </button>
+        }
         <a asp-action="Index" class="btn btn-light">Powrót do listy</a>
     </form>
 </div>
