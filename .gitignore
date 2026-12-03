@@ -491,3 +491,6 @@ $RECYCLE.BIN/
 /brak.jpg
 /favicon.ico
 /*.rar
+
+# Folder roboczy do zasysania nowych plików (całkowicie ignorowany przez Git)
+/_inbox/
