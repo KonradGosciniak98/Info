@@ -1,14 +1,14 @@
 @model InfoInfo.Models.Category
 
 @{
-    ViewData["Title"] = "Delete";
+    ViewData["Title"] = "Usuwanie kategorii";
 }
 
-<h1>Delete</h1>
+<h1 class="text-primary">Usuwanie</h1>
 
-<h3>Are you sure you want to delete this?</h3>
+<h5 class="alert alert-danger" role="alert">Czy na pewno chcesz usunąć kategorię @Model.Name?</h5>
 <div>
-    <h4>Category</h4>
+    <h4 class="text-success">Kategoria</h4>
     <hr />
     <dl class="row">
         <dt class="col-sm-2">
@@ -43,9 +43,9 @@
         </dd>
     </dl>
 
-    <form asp-action="Delete">
+    <form asp-action="Delete" method="post">
         <input type="hidden" asp-for="CategoryId" />
-        <input type="submit" value="Delete" class="btn btn-danger" /> |
-        <a asp-action="Index">Back to List</a>
+        <input type="submit" value="Usuń" class="btn btn-danger" />
+        <a asp-action="Index" class="btn btn-light">Powrót do listy</a>
     </form>
 </div>
