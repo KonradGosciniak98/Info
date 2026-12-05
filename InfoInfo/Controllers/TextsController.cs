@@ -20,15 +20,15 @@ public class TextsController : Controller
     }
 
     // GET: TEXTS/Details/5
-    public async Task<IActionResult> Details(int? textid)
+    public async Task<IActionResult> Details(int? id)
     {
-        if (textid == null)
+        if (id == null)
         {
             return NotFound();
         }
 
         var text = await _context.Texts
-            .FirstOrDefaultAsync(m => m.TextId == textid);
+            .FirstOrDefaultAsync(m => m.TextId == id);
         if (text == null)
         {
             return NotFound();
@@ -60,14 +60,14 @@ public class TextsController : Controller
     }
 
     // GET: TEXTS/Edit/5
-    public async Task<IActionResult> Edit(int? textid)
+    public async Task<IActionResult> Edit(int? id)
     {
-        if (textid == null)
+        if (id == null)
         {
             return NotFound();
         }
 
-        var text = await _context.Texts.FindAsync(textid);
+        var text = await _context.Texts.FindAsync(id);
         if (text == null)
         {
             return NotFound();
@@ -80,9 +80,9 @@ public class TextsController : Controller
     // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int? textid, [Bind("TextId,Title,Summary,Keywords,Content,Graphic,Active,AddedDate,CategoryId,Category,UserId,Author,Opinions")] Text text)
+    public async Task<IActionResult> Edit(int? id, [Bind("TextId,Title,Summary,Keywords,Content,Graphic,Active,AddedDate,CategoryId,Category,UserId,Author,Opinions")] Text text)
     {
-        if (textid != text.TextId)
+        if (id != text.TextId)
         {
             return NotFound();
         }
@@ -111,15 +111,15 @@ public class TextsController : Controller
     }
 
     // GET: TEXTS/Delete/5
-    public async Task<IActionResult> Delete(int? textid)
+    public async Task<IActionResult> Delete(int? id)
     {
-        if (textid == null)
+        if (id == null)
         {
             return NotFound();
         }
 
         var text = await _context.Texts
-            .FirstOrDefaultAsync(m => m.TextId == textid);
+            .FirstOrDefaultAsync(m => m.TextId == id);
         if (text == null)
         {
             return NotFound();
@@ -131,9 +131,9 @@ public class TextsController : Controller
     // POST: TEXTS/Delete/5
     [HttpPost, ActionName("Delete")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteConfirmed(int? textid)
+    public async Task<IActionResult> DeleteConfirmed(int? id)
     {
-        var text = await _context.Texts.FindAsync(textid);
+        var text = await _context.Texts.FindAsync(id);
         if (text != null)
         {
             _context.Texts.Remove(text);
@@ -143,8 +143,8 @@ public class TextsController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    private bool TextExists(int? textid)
+    private bool TextExists(int? id)
     {
-        return _context.Texts.Any(e => e.TextId == textid);
+        return _context.Texts.Any(e => e.TextId == id);
     }
 }
