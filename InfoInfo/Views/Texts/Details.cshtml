@@ -1,46 +1,212 @@
-@model InfoInfo.Models.Text
+@using System.Globalization
+@using InfoInfo.Infrastructure
+@model InfoInfo.Models.ViewModels.TextWithOpinions
 
 @{
-    ViewData["Title"] = Model.Title;
+    var pl = CultureInfo.GetCultureInfo("pl-PL");
+    var text = Model.SelectedText;
+    var author = text.Author;
+    bool canEdit = ViewData["CanEdit"] is true;
+    bool isPublic = ViewData["IsPublic"] is true;
+    bool isAuthenticated = User.Identity?.IsAuthenticated == true;
+
+    var keywords = text.Keywords.Split(',',
+        StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    ViewData["Title"] = text.Title;
 }
 
 <article>
+    <h1 class="text-primary mb-3">@text.Title</h1>
 
-    <!-- Tytuł artykułu -->
-    <h1 class="text-primary">@Model.Title</h1>
-
-    <!-- Informacja o niepublicznym artykule -->
-    @if (ViewData["IsPublic"] is not true)
+    @if (!isPublic)
     {
         <p class="alert alert-warning">
-            Podgląd tekstu niepublicznego.
+            Podgląd tekstu niepublicznego. Artykuł nie jest dostępny
+            na publicznej liście tekstów.
         </p>
     }
 
-    <!-- Podstawowe informacje o artykule -->
-    <p>Autor: @(Model.Author?.FullName ?? "Brak autora")</p>
+    <div class="row g-4 gy-3">
+        <!-- Informacje o artykule -->
+        <aside class="col-12 col-lg-3" aria-labelledby="text-info-heading"
+               style="overflow-wrap: anywhere">
+            <h2 id="text-info-heading" class="visually-hidden">Informacje o tekście</h2>
 
-    <p>Kategoria: @(Model.Category?.Name ?? "Brak kategorii")</p>
+            @if (author is not null && !string.IsNullOrWhiteSpace(author.Photo))
+            {
+                <img src="@Url.Content($"~/photo/mini/{author.Photo}")"
+                     class="d-none d-lg-block rounded-circle mx-auto mb-3"
+                     width="144" height="144" style="object-fit: cover" alt="" />
+            }
 
-    <p>Data dodania: @Html.DisplayFor(model => model.AddedDate)</p>
+            <div class="row gx-2 gy-1 small">
+                <div class="col-6 col-lg-12">
+                    <dl class="d-grid gap-1 mb-0">
+                        <div class="d-flex align-items-baseline gap-1">
+                            <dt class="fw-normal" title="Autor">
+                                <i class="bi bi-person-circle" aria-hidden="true"></i>
+                                <span class="visually-hidden">Autor</span>
+                            </dt>
+                            <dd class="mb-0"><strong class="text-success">@(author?.FullName ?? "Brak autora")</strong></dd>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-1">
+                            <dt class="fw-normal" title="Data dodania">
+                                <i class="bi bi-calendar-event" aria-hidden="true"></i>
+                                <span class="visually-hidden">Data dodania</span>
+                            </dt>
+                            <dd class="mb-0">
+                                <time datetime="@text.AddedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">
+                                    <span class="d-lg-none">@text.AddedDate.ToString("dd.MM.yyyy", pl)</span>
+                                    <span class="d-none d-lg-inline">@text.AddedDate.ToString("d MMMM yyyy", pl)</span>
+                                </time>
+                            </dd>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-1">
+                            <dt class="fw-normal" title="Kategoria">
+                                <i class="bi bi-folder2-open" aria-hidden="true"></i>
+                                <span class="visually-hidden">Kategoria</span>
+                            </dt>
+                            <dd class="mb-0">@(text.Category?.Name ?? "Brak kategorii")</dd>
+                        </div>
+                    </dl>
+                </div>
+                <div class="col-6 col-lg-12">
+                    <dl class="d-grid gap-1 mb-0">
+                        <div class="d-flex align-items-baseline gap-1">
+                            <dt class="fw-normal" title="Szacunkowy czas czytania">
+                                <i class="bi bi-smartwatch" aria-hidden="true"></i>
+                                <span class="visually-hidden">Szacunkowy czas czytania</span>
+                            </dt>
+                            <dd class="mb-0">@(Model.ReadingTime > 0 ? $"ok. {Model.ReadingTime} min" : "Brak danych")</dd>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-1">
+                            <dt class="fw-normal" title="Komentarze">
+                                <i class="bi bi-chat-square-text" aria-hidden="true"></i>
+                                <span class="visually-hidden">Komentarze</span>
+                            </dt>
+                            <dd class="mb-0">@Model.CommentsCount @Model.Description</dd>
+                        </div>
+                        <div class="d-flex align-items-baseline gap-1">
+                            <dt class="fw-normal" title="Średnia ocena">
+                                <i class="bi bi-trophy" aria-hidden="true"></i>
+                                <span class="visually-hidden">Średnia ocena</span>
+                            </dt>
+                            <dd class="mb-0">
+                                @if (Model.RatingsCount > 0)
+                                {
+                                    <span>@Model.AverageRating.ToString("0.##", pl)/5</span>
+                                    <span>(@Model.RatingsCount @Variety.Phrase("ocena", "oceny", "ocen", Model.RatingsCount))</span>
+                                    <span class="d-none d-lg-block" aria-hidden="true">
+                                        <star-rating rating-avg="@Model.AverageRating"
+                                                     rating-count="@Model.RatingsCount"></star-rating>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span>Brak ocen</span>
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+                @if (keywords.Length > 0)
+                {
+                    <div class="col-12 mt-2">
+                        <h3 class="visually-hidden">Słowa kluczowe</h3>
+                        <ul class="list-unstyled d-flex flex-wrap gap-1 mb-0">
+                            @foreach (var keyword in keywords)
+                            {
+                                <li class="mw-100">
+                                    <a asp-action="Index" asp-route-Klucz="@keyword"
+                                       asp-route-PageNumber="1"
+                                       class="badge bg-primary text-white text-wrap text-start py-2">@keyword</a>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        </aside>
 
-    <!-- Grafika artykułu -->
-    @if (!string.IsNullOrWhiteSpace(Model.Graphic))
-    {
-        <img src="@Url.Content($"~/img/{Model.Graphic}")"
-             class="img-fluid"
-             alt="" />
-    }
+        <!-- Treść artykułu -->
+        <div class="col-12 col-lg-9">
+            @if (!string.IsNullOrWhiteSpace(text.Graphic))
+            {
+                <img src="@Url.Content($"~/img/{text.Graphic}")"
+                     class="img-fluid rounded mb-3" alt="" />
+            }
 
-    <!-- Streszczenie artykułu -->
-    <p class="lead">@Model.Summary</p>
+            <p class="lead">@text.Summary</p>
+            <hr />
 
-    <!-- Pełna treść artykułu -->
-    <div style="white-space: pre-wrap; overflow-wrap: anywhere">@Model.Content</div>
-
+            <div class="article-content">@text.Content</div>
+        </div>
+    </div>
 </article>
 
-<!-- Powrót do listy artykułów -->
-<p>
-    <a asp-action="Index">Lista tekstów</a>
-</p>
+<div class="row mt-4">
+    <div class="col-12 col-lg-9 offset-lg-3">
+        <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Operacje na tekście">
+            <a asp-action="Index" class="btn btn-outline-primary">Lista tekstów</a>
+            @if (canEdit)
+            {
+                <a asp-action="MyTexts" class="btn btn-outline-secondary">Moje teksty</a>
+            }
+        </nav>
+
+        <section id="comments" aria-labelledby="comments-heading">
+            <h2 id="comments-heading">Opinie o tekście</h2>
+            @if (!isAuthenticated)
+            {
+                <p class="alert alert-info">Zaloguj się, aby przeglądać komentarze.</p>
+            }
+            else
+            {
+                <h3 class="h5">Dodane komentarze</h3>
+                @if (!text.Opinions.Any())
+                {
+                    <p>Nie dodano jeszcze żadnego komentarza.</p>
+                }
+                else
+                {
+                    @foreach (var opinion in text.Opinions
+                        .OrderByDescending(o => o.AddedDate)
+                        .ThenByDescending(o => o.OpinionId))
+                    {
+                        var opinionAuthor = opinion.Author;
+
+                        <article class="border rounded p-3 mb-3">
+                            <div class="d-flex align-items-start gap-3">
+                                @if (opinionAuthor is not null &&
+                                     !string.IsNullOrWhiteSpace(opinionAuthor.Photo))
+                                {
+                                    <img src="@Url.Content($"~/photo/mini/{opinionAuthor.Photo}")"
+                                         class="rounded-circle flex-shrink-0"
+                                         width="64" alt="" loading="lazy" />
+                                }
+                                <div class="opinion-body flex-grow-1">
+                                    <p class="mb-1">
+                                        <strong>@(opinionAuthor?.FullName ?? "Brak autora")</strong>
+                                    </p>
+                                    <p class="small text-muted mb-2">
+                                        Dodano: @opinion.AddedDate.ToString("dd.MM.yyyy HH:mm")
+                                    </p>
+                                    <p class="mb-2">
+                                        <span aria-hidden="true">
+                                            <star-rating rating-avg="@(opinion.Rating.HasValue ? (double)(int)opinion.Rating.Value : null)"
+                                                         rating-count="@(opinion.Rating.HasValue ? 1 : 0)"></star-rating>
+                                        </span>
+                                        Ocena: @(opinion.Rating?.GetDisplayName() ?? "Nie oceniono")
+                                    </p>
+
+                                    <p class="opinion-comment mb-0">@opinion.Comment</p>
+                                </div>
+                            </div>
+                        </article>
+                    }
+                }
+            }
+        </section>
+    </div>
+</div>

@@ -30,3 +30,18 @@ h1, h2, h3, h4, h5, h6 {
 .interspace div {
   margin-bottom: 1em;
 }
+
+.article-content {
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.opinion-body {
+  min-width: 0;
+}
+
+.opinion-comment {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

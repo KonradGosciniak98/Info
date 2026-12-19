@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using InfoInfo.Data;
+using InfoInfo.Infrastructure;
 using InfoInfo.Models;
 using InfoInfo.Models.ViewModels;
 
@@ -143,7 +144,12 @@ namespace InfoInfo.Controllers
         }
 
         // GET: Texts/Details/5
-        public async Task<IActionResult> Details(int? id, CancellationToken cancellationToken)
+        [HttpGet]
+        [AllowAnonymous]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> Details(
+            int? id,
+            CancellationToken cancellationToken)
         {
             if (id is null || id <= 0)
                 return NotFound();
@@ -151,13 +157,32 @@ namespace InfoInfo.Controllers
             var text = await _context.Texts.AsNoTracking()
                 .Include(t => t.Category)
                 .Include(t => t.Author)
+                .Include(t => t.Opinions)
+                    .ThenInclude(o => o.Author)
                 .FirstOrDefaultAsync(t => t.TextId == id.Value, cancellationToken);
 
             if (text is null || (!IsPublic(text) && !CanEdit(text)))
                 return NotFound();
 
+            var ratings = text.Opinions
+                .Where(o => o.Rating.HasValue)
+                .Select(o => (int)o.Rating.GetValueOrDefault())
+                .Where(r => r is >= 1 and <= 5)
+                .ToList();
+
+            var model = new TextWithOpinions
+            {
+                SelectedText = text,
+                ReadingTime = CalculateReadingTime(text.Content),
+                CommentsCount = text.Opinions.Count,
+                RatingsCount = ratings.Count,
+                AverageRating = ratings.Count == 0 ? 0f : (float)ratings.Average(),
+                Description = Variety.Phrase("komentarz", "komentarze", "komentarzy", text.Opinions.Count)
+            };
+
             ViewData["IsPublic"] = IsPublic(text);
-            return View(text);
+            ViewData["CanEdit"] = CanEdit(text);
+            return View(model);
         }
 
         // GET: Texts/Create
@@ -269,6 +294,15 @@ namespace InfoInfo.Controllers
 
         private IQueryable<Text> PublicTexts() => _context.Texts.AsNoTracking()
             .Where(t => t.Active && t.Category != null && t.Category.Active);
+
+        // Szacunkowy czas czytania zwykłego tekstu (200 słów na minutę).
+        private static int CalculateReadingTime(string content)
+        {
+            int wordCount = content.Split((char[]?)null,
+                StringSplitOptions.RemoveEmptyEntries).Length;
+
+            return (int)Math.Ceiling(wordCount / 200.0);
+        }
 
         private static string? NormalizeFilter(string? value) =>
             string.IsNullOrWhiteSpace(value) ? null : value.Trim();
