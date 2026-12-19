@@ -1,22 +1,32 @@
-@model IEnumerable<InfoInfo.Models.Text>
+@model InfoInfo.Models.ViewModels.TextIndexViewModel
 
 @{
     ViewData["Title"] = "Teksty informatyczne";
+    var paging = Model.TextList;
 }
 
 <h1 class="text-primary">@ViewData["Title"]</h1>
 
 <div class="row g-3">
 
-    <!-- Wyszukiwarka tekstów -->
-    <aside class="col-12 col-xl-3">
+    <!-- Wyszukiwarka -->
+    <aside class="col-12 col-xl-3"
+           aria-labelledby="search-heading">
 
-        <h2 class="h5">Wyszukiwanie tekstów</h2>
+        <div class="card">
+            <div class="card-body">
 
-        <p>
-            Formularz wyszukiwania przygotujemy
-            w dalszej części modułu.
-        </p>
+                <h2 id="search-heading" class="h5">
+                    Wyszukiwanie tekstów
+                </h2>
+
+                <p>
+                    Formularz wyszukiwania przygotujemy
+                    w dalszej części modułu.
+                </p>
+
+            </div>
+        </div>
 
     </aside>
 
@@ -24,9 +34,13 @@
     <section class="col-12 col-xl-9"
              aria-labelledby="results-heading">
 
-        <h2 id="results-heading" class="h5">Artykuły</h2>
+        <h2 id="results-heading" class="h5">
+            Wyniki wyszukiwania
+        </h2>
 
-        @if (!Model.Any())
+        <p>Znaleziono tekstów: @paging.TextCount</p>
+
+        @if (!Model.Texts.Any())
         {
             <div class="alert alert-info">
                 Brak tekstów do wyświetlenia.
@@ -35,9 +49,8 @@
         }
         else
         {
-            foreach (var item in Model)
+            foreach (var item in Model.Texts)
             {
-                // Określenie ścieżki do grafiki
                 string imagePath =
                     string.IsNullOrWhiteSpace(item.Graphic)
                     ? $"~/img/mini/{item.CategoryId}.jpg"
@@ -98,6 +111,81 @@
 
                 </article>
             }
+        }
+
+        <!-- Stronicowanie -->
+        @if (paging.PageCount > 1)
+        {
+            int firstPage = Math.Max(
+                1, paging.PageNumber - 2);
+
+            int lastPage = Math.Min(
+                paging.PageCount, paging.PageNumber + 2);
+
+            <nav aria-label="Stronicowanie wyników wyszukiwania">
+
+                <p>
+                    Strona @paging.PageNumber z @paging.PageCount
+                </p>
+
+                <ul class="pagination flex-wrap">
+
+                    <!-- Poprzednia strona -->
+                    @if (paging.PageNumber > 1)
+                    {
+                        <li class="page-item">
+
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-PageNumber="@(paging.PageNumber - 1)">
+                                Poprzednia
+                            </a>
+
+                        </li>
+                    }
+
+                    <!-- Numery stron -->
+                    @for (int i = firstPage; i <= lastPage; i++)
+                    {
+                        if (i == paging.PageNumber)
+                        {
+                            <li class="page-item active">
+
+                                <span class="page-link"
+                                      aria-current="page">@i</span>
+
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="page-item">
+
+                                <a class="page-link"
+                                   asp-action="Index"
+                                   asp-route-PageNumber="@i"
+                                   aria-label="@($"Strona {i}")">@i</a>
+
+                            </li>
+                        }
+                    }
+
+                    <!-- Następna strona -->
+                    @if (paging.PageNumber < paging.PageCount)
+                    {
+                        <li class="page-item">
+
+                            <a class="page-link"
+                               asp-action="Index"
+                               asp-route-PageNumber="@(paging.PageNumber + 1)">
+                                Następna
+                            </a>
+
+                        </li>
+                    }
+
+                </ul>
+
+            </nav>
         }
 
     </section>

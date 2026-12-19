@@ -1,8 +1,10 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using InfoInfo.Data;
 using InfoInfo.Models;
+using InfoInfo.Models.ViewModels;
 
 namespace InfoInfo.Controllers
 {
@@ -16,16 +18,40 @@ namespace InfoInfo.Controllers
         }
 
         // GET: Texts
-        public async Task<IActionResult> Index(CancellationToken cancellationToken)
+        [HttpGet]
+        [AllowAnonymous]
+        public async Task<IActionResult> Index(
+            int PageNumber = 1,
+            CancellationToken cancellationToken = default)
         {
-            var texts = await PublicTexts()
+            // Zapytanie wybierające publiczne artykuły
+            var query = PublicTexts();
+
+            // Utworzenie modelu widoku
+            var model = new TextIndexViewModel();
+            var paging = model.TextList;
+
+            // Obliczenie liczby wszystkich artykułów
+            paging.TextCount = await query.CountAsync(cancellationToken);
+
+            // Ustalenie dopuszczalnego numeru strony
+            paging.PageNumber = Math.Clamp(
+                PageNumber,
+                1,
+                Math.Max(1, paging.PageCount));
+
+            // Pobranie artykułów na wybraną stronę
+            model.Texts = await query
                 .Include(t => t.Category)
                 .Include(t => t.Author)
                 .OrderByDescending(t => t.AddedDate)
                 .ThenByDescending(t => t.TextId)
+                .Skip((paging.PageNumber - 1) * paging.PageSize)
+                .Take(paging.PageSize)
                 .ToListAsync(cancellationToken);
 
-            return View(texts);
+            // Przekazanie danych do widoku
+            return View(model);
         }
 
         // GET: Texts/List
