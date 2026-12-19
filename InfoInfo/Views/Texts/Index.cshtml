@@ -1,3 +1,4 @@
+@using Microsoft.AspNetCore.Mvc.Rendering
 @model InfoInfo.Models.ViewModels.TextIndexViewModel
 
 @{
@@ -8,107 +9,103 @@
 <h1 class="text-primary">@ViewData["Title"]</h1>
 
 <div class="row g-3">
-
     <!-- Wyszukiwarka -->
-    <aside class="col-12 col-xl-3"
-           aria-labelledby="search-heading">
-
+    <aside class="col-12 col-xl-3" aria-labelledby="search-heading">
         <div class="card">
             <div class="card-body">
+                <h2 id="search-heading" class="h5">Wyszukiwanie tekstów</h2>
 
-                <h2 id="search-heading" class="h5">
-                    Wyszukiwanie tekstów
-                </h2>
+                <form asp-controller="Texts" asp-action="Index" method="get">
+                    <input type="hidden" name="PageNumber" value="1" />
 
-                <p>
-                    Formularz wyszukiwania przygotujemy
-                    w dalszej części modułu.
-                </p>
+                    <div class="mb-3">
+                        <label for="Kategoria" class="form-label">Kategoria:</label>
+                        @Html.DropDownList("Kategoria",
+                            ViewData["Category"] as IEnumerable<SelectListItem>,
+                            "Wszystkie kategorie",
+                            new { @class = "form-select" })
+                    </div>
 
+                    <div class="mb-3">
+                        <label for="Autor" class="form-label">Autor:</label>
+                        @Html.DropDownList("Autor",
+                            ViewData["Author"] as IEnumerable<SelectListItem>,
+                            "Wszyscy autorzy",
+                            new { @class = "form-select" })
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="Klucz" class="form-label">Słowo kluczowe:</label>
+                        <input type="text" id="Klucz" name="Klucz"
+                               value="@paging.Keyword" list="tagList"
+                               class="form-control" />
+                        <datalist id="tagList">
+                            @if (ViewData["Keyword"] is IEnumerable<string> tags)
+                            {
+                                foreach (var tag in tags)
+                                {
+                                    <option value="@tag"></option>
+                                }
+                            }
+                        </datalist>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="Fraza" class="form-label">Szukana fraza:</label>
+                        <input type="search" id="Fraza" name="Fraza"
+                               value="@paging.Phrase" class="form-control" />
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" class="btn btn-primary">Szukaj</button>
+                        <a asp-controller="Texts" asp-action="Index"
+                           class="btn btn-outline-secondary">Wyczyść filtry</a>
+                    </div>
+                </form>
             </div>
         </div>
-
     </aside>
 
     <!-- Lista artykułów -->
-    <section class="col-12 col-xl-9"
-             aria-labelledby="results-heading">
-
-        <h2 id="results-heading" class="h5">
-            Wyniki wyszukiwania
-        </h2>
-
+    <section class="col-12 col-xl-9" aria-labelledby="results-heading">
+        <h2 id="results-heading" class="h5">Wyniki wyszukiwania</h2>
         <p>Znaleziono tekstów: @paging.TextCount</p>
 
         @if (!Model.Texts.Any())
         {
             <div class="alert alert-info">
-                Brak tekstów do wyświetlenia.
-                Zmień kryteria wyszukiwania.
+                Brak tekstów do wyświetlenia. Zmień kryteria wyszukiwania.
             </div>
         }
         else
         {
             foreach (var item in Model.Texts)
             {
-                string imagePath =
-                    string.IsNullOrWhiteSpace(item.Graphic)
+                string imagePath = string.IsNullOrWhiteSpace(item.Graphic)
                     ? $"~/img/mini/{item.CategoryId}.jpg"
                     : $"~/img/mini/{item.Graphic}";
 
                 <article class="card mb-3 shadow-sm">
-
                     <div class="row g-0">
-
-                        <!-- Grafika artykułu -->
                         <div class="col-md-4">
-
                             <img src="@Url.Content(imagePath)"
-                                 class="img-fluid rounded"
-                                 alt=""
-                                 loading="lazy" />
-
+                                 class="img-fluid rounded" alt="" loading="lazy" />
                         </div>
-
-                        <!-- Informacje o artykule -->
                         <div class="col-md-8">
-
                             <div class="card-body">
-
-                                <h3 class="h5 card-title text-primary">
-                                    @item.Title
-                                </h3>
-
+                                <h3 class="h5 card-title text-primary">@item.Title</h3>
                                 <p class="small text-muted mb-2">
-                                    Kategoria:
-                                    @(item.Category?.Name ?? "Brak kategorii")
-                                    <br />
-
-                                    Autor:
-                                    @(item.Author?.FullName ?? "Brak autora")
-                                    <br />
-
-                                    Data dodania:
-                                    @item.AddedDate.ToString("dd.MM.yyyy")
+                                    Kategoria: @(item.Category?.Name ?? "Brak kategorii")<br />
+                                    Autor: @(item.Author?.FullName ?? "Brak autora")<br />
+                                    Data dodania: @item.AddedDate.ToString("dd.MM.yyyy")
                                 </p>
-
-                                <p class="card-text">
-                                    @item.Summary
-                                </p>
-
-                                <a asp-action="Details"
-                                   asp-route-id="@item.TextId"
+                                <p class="card-text">@item.Summary</p>
+                                <a asp-action="Details" asp-route-id="@item.TextId"
                                    class="btn btn-outline-primary"
-                                   aria-label="@($"Czytaj: {item.Title}")">
-                                    Czytaj
-                                </a>
-
+                                   aria-label="@($"Czytaj: {item.Title}")">Czytaj</a>
                             </div>
-
                         </div>
-
                     </div>
-
                 </article>
             }
         }
@@ -116,78 +113,59 @@
         <!-- Stronicowanie -->
         @if (paging.PageCount > 1)
         {
-            int firstPage = Math.Max(
-                1, paging.PageNumber - 2);
-
-            int lastPage = Math.Min(
-                paging.PageCount, paging.PageNumber + 2);
+            int firstPage = Math.Max(1, paging.PageNumber - 2);
+            int lastPage = Math.Min(paging.PageCount, paging.PageNumber + 2);
 
             <nav aria-label="Stronicowanie wyników wyszukiwania">
-
-                <p>
-                    Strona @paging.PageNumber z @paging.PageCount
-                </p>
-
+                <p>Strona @paging.PageNumber z @paging.PageCount</p>
                 <ul class="pagination flex-wrap">
-
-                    <!-- Poprzednia strona -->
                     @if (paging.PageNumber > 1)
                     {
                         <li class="page-item">
-
-                            <a class="page-link"
-                               asp-action="Index"
-                               asp-route-PageNumber="@(paging.PageNumber - 1)">
-                                Poprzednia
-                            </a>
-
+                            <a class="page-link" asp-action="Index"
+                               asp-route-PageNumber="@(paging.PageNumber - 1)"
+                               asp-route-Kategoria="@paging.Category"
+                               asp-route-Autor="@paging.Author"
+                               asp-route-Fraza="@paging.Phrase"
+                               asp-route-Klucz="@paging.Keyword">Poprzednia</a>
                         </li>
                     }
 
-                    <!-- Numery stron -->
                     @for (int i = firstPage; i <= lastPage; i++)
                     {
                         if (i == paging.PageNumber)
                         {
                             <li class="page-item active">
-
-                                <span class="page-link"
-                                      aria-current="page">@i</span>
-
+                                <span class="page-link" aria-current="page">@i</span>
                             </li>
                         }
                         else
                         {
                             <li class="page-item">
-
-                                <a class="page-link"
-                                   asp-action="Index"
+                                <a class="page-link" asp-action="Index"
                                    asp-route-PageNumber="@i"
+                                   asp-route-Kategoria="@paging.Category"
+                                   asp-route-Autor="@paging.Author"
+                                   asp-route-Fraza="@paging.Phrase"
+                                   asp-route-Klucz="@paging.Keyword"
                                    aria-label="@($"Strona {i}")">@i</a>
-
                             </li>
                         }
                     }
 
-                    <!-- Następna strona -->
                     @if (paging.PageNumber < paging.PageCount)
                     {
                         <li class="page-item">
-
-                            <a class="page-link"
-                               asp-action="Index"
-                               asp-route-PageNumber="@(paging.PageNumber + 1)">
-                                Następna
-                            </a>
-
+                            <a class="page-link" asp-action="Index"
+                               asp-route-PageNumber="@(paging.PageNumber + 1)"
+                               asp-route-Kategoria="@paging.Category"
+                               asp-route-Autor="@paging.Author"
+                               asp-route-Fraza="@paging.Phrase"
+                               asp-route-Klucz="@paging.Keyword">Następna</a>
                         </li>
                     }
-
                 </ul>
-
             </nav>
         }
-
     </section>
-
 </div>

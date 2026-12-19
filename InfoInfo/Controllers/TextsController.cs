@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using InfoInfo.Data;
 using InfoInfo.Models;
@@ -21,26 +22,40 @@ namespace InfoInfo.Controllers
         [HttpGet]
         [AllowAnonymous]
         public async Task<IActionResult> Index(
+            string? Fraza,
+            string? Autor,
+            int? Kategoria,
+            string? Klucz,
             int PageNumber = 1,
             CancellationToken cancellationToken = default)
         {
-            // Zapytanie wybierające publiczne artykuły
-            var query = PublicTexts();
+            Fraza = NormalizeFilter(Fraza);
+            Autor = NormalizeFilter(Autor);
+            Klucz = NormalizeFilter(Klucz);
 
-            // Utworzenie modelu widoku
+            IQueryable<Text> publicTexts = PublicTexts();
+            IQueryable<Text> query = publicTexts;
+
+            if (Kategoria.HasValue)
+                query = query.Where(t => t.CategoryId == Kategoria.Value);
+            if (Autor is not null)
+                query = query.Where(t => t.UserId == Autor);
+            if (Fraza is not null)
+                query = query.Where(t => t.Title.Contains(Fraza) ||
+                                         t.Summary.Contains(Fraza) ||
+                                         t.Content.Contains(Fraza));
+            if (Klucz is not null)
+                query = query.Where(t => t.Keywords.Contains(Klucz));
+
             var model = new TextIndexViewModel();
             var paging = model.TextList;
-
-            // Obliczenie liczby wszystkich artykułów
             paging.TextCount = await query.CountAsync(cancellationToken);
+            paging.PageNumber = Math.Clamp(PageNumber, 1, Math.Max(1, paging.PageCount));
+            paging.Author = Autor;
+            paging.Phrase = Fraza;
+            paging.Category = Kategoria;
+            paging.Keyword = Klucz;
 
-            // Ustalenie dopuszczalnego numeru strony
-            paging.PageNumber = Math.Clamp(
-                PageNumber,
-                1,
-                Math.Max(1, paging.PageCount));
-
-            // Pobranie artykułów na wybraną stronę
             model.Texts = await query
                 .Include(t => t.Category)
                 .Include(t => t.Author)
@@ -50,7 +65,42 @@ namespace InfoInfo.Controllers
                 .Take(paging.PageSize)
                 .ToListAsync(cancellationToken);
 
-            // Przekazanie danych do widoku
+            var categories = await _context.Categories.AsNoTracking()
+                .Where(c => c.Active)
+                .OrderBy(c => c.Name)
+                .ThenBy(c => c.CategoryId)
+                .ToListAsync(cancellationToken);
+            ViewData["Category"] = new SelectList(
+                categories,
+                nameof(Category.CategoryId),
+                nameof(Category.Name),
+                Kategoria);
+
+            var authors = await _context.Users.AsNoTracking()
+                .Where(u => publicTexts.Any(t => t.UserId == u.Id))
+                .OrderBy(u => u.LastName)
+                .ThenBy(u => u.FirstName)
+                .ThenBy(u => u.Id)
+                .ToListAsync(cancellationToken);
+            ViewData["Author"] = new SelectList(
+                authors,
+                nameof(AppUser.Id),
+                nameof(AppUser.FullName),
+                Autor);
+
+            var keywords = await publicTexts
+                .Select(t => t.Keywords)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            ViewData["Keyword"] = keywords
+                .SelectMany(k => (k ?? string.Empty).Split(',',
+                    StringSplitOptions.RemoveEmptyEntries |
+                    StringSplitOptions.TrimEntries))
+                .Where(k => k.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(k => k, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+
             return View(model);
         }
 
@@ -194,6 +244,9 @@ namespace InfoInfo.Controllers
 
         private IQueryable<Text> PublicTexts() => _context.Texts.AsNoTracking()
             .Where(t => t.Active && t.Category != null && t.Category.Active);
+
+        private static string? NormalizeFilter(string? value) =>
+            string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         private string? CurrentUserId()
         {
