@@ -1,96 +1,94 @@
-@model InfoInfo.Models.Text
+@model InfoInfo.Models.ViewModels.TextCreateViewModel
 
 @{
-    ViewData["Title"] = "Create";
+    ViewData["Title"] = "Dodawanie tekstu";
 }
 
-<h1>Create</h1>
+<link rel="stylesheet" href="~/lib/jodit/es2021/jodit.min.css" />
 
-<h4>Text</h4>
-<hr />
-<div class="row">
-    <div class="col-md-4">
-        <form asp-action="Create">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<h1 class="text-primary">@ViewData["Title"]</h1>
 
-            <div class="form-group">
-                <label asp-for="Title" class="control-label"></label>
-                <input asp-for="Title" class="form-control" />
-                <span asp-validation-for="Title" class="text-danger"></span>
-            </div>
+<p>Pola oznaczone gwiazdką (*) są wymagane.</p>
 
-            <div class="form-group">
-                <label asp-for="Summary" class="control-label"></label>
-                <input asp-for="Summary" class="form-control" />
-                <span asp-validation-for="Summary" class="text-danger"></span>
-            </div>
+<form asp-controller="Texts"
+      asp-action="Create"
+      method="post"
+      enctype="multipart/form-data"
+      asp-antiforgery="true">
 
-            <div class="form-group">
-                <label asp-for="Keywords" class="control-label"></label>
-                <input asp-for="Keywords" class="form-control" />
-                <span asp-validation-for="Keywords" class="text-danger"></span>
-            </div>
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
-            <div class="form-group">
-                <label asp-for="Content" class="control-label"></label>
-                <input asp-for="Content" class="form-control" />
-                <span asp-validation-for="Content" class="text-danger"></span>
-            </div>
-
-            <div class="form-group">
-                <label asp-for="Graphic" class="control-label"></label>
-                <input asp-for="Graphic" class="form-control" />
-                <span asp-validation-for="Graphic" class="text-danger"></span>
-            </div>
-
-            <div class="form-group">
-                <label asp-for="Active" class="control-label"></label>
-                <input asp-for="Active" class="form-check-input" />
-                <span asp-validation-for="Active" class="text-danger"></span>
-            </div>
-
-            <div class="form-group">
-                <label asp-for="AddedDate" class="control-label"></label>
-                <input asp-for="AddedDate" class="form-control" />
-                <span asp-validation-for="AddedDate" class="text-danger"></span>
-            </div>
-
-            <div class="form-group">
-                <label asp-for="CategoryId" class="control-label"></label>
-                <input asp-for="CategoryId" class="form-control" />
-                <span asp-validation-for="CategoryId" class="text-danger"></span>
-            </div>
-
-            <div class="form-group">
-                <label asp-for="Category" class="control-label"></label>
-                <input asp-for="Category" class="form-control" />
-                <span asp-validation-for="Category" class="text-danger"></span>
-            </div>
-
-            <div class="form-group">
-                <label asp-for="UserId" class="control-label"></label>
-                <input asp-for="UserId" class="form-control" />
-                <span asp-validation-for="UserId" class="text-danger"></span>
-            </div>
-
-            <div class="form-group">
-                <label asp-for="Author" class="control-label"></label>
-                <input asp-for="Author" class="form-control" />
-                <span asp-validation-for="Author" class="text-danger"></span>
-            </div>
-
-            <div class="form-group">
-                <label asp-for="Opinions" class="control-label"></label>
-                <input asp-for="Opinions" class="form-control" />
-                <span asp-validation-for="Opinions" class="text-danger"></span>
-            </div>
-            <div class="form-group">
-                <input type="submit" value="Create" class="btn btn-primary" />
-            </div>
-        </form>
+    <div class="mb-3">
+        <label asp-for="Title" class="form-label"></label><span aria-hidden="true"> *</span>
+        <input asp-for="Title" aria-required="true" class="form-control" maxlength="75" />
+        <span asp-validation-for="Title" class="text-danger"></span>
     </div>
-</div>
 
-<div>
-    <a asp-action="Index">Back to List</a>
-</div>
+    <div class="mb-3">
+        <label asp-for="Summary" class="form-label"></label><span aria-hidden="true"> *</span>
+        <textarea asp-for="Summary" aria-required="true" class="form-control"
+                  rows="3" maxlength="255"></textarea>
+        <span asp-validation-for="Summary" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="CategoryId" class="form-label"></label><span aria-hidden="true"> *</span>
+        <select asp-for="CategoryId" aria-required="true" asp-items="ViewBag.CategoryId"
+                class="form-select">
+            <option value="">-- Wybierz kategorię --</option>
+        </select>
+        <span asp-validation-for="CategoryId" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Keywords" class="form-label"></label>
+        <input asp-for="Keywords" class="form-control" maxlength="255"
+               aria-describedby="keywords-help" />
+        <div id="keywords-help" class="form-text">
+            Oddziel poszczególne słowa kluczowe przecinkami.
+        </div>
+        <span asp-validation-for="Keywords" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Content" class="form-label"></label><span aria-hidden="true"> *</span>
+        <textarea asp-for="Content" aria-required="true" class="form-control"
+                  rows="10" aria-describedby="content-help"></textarea>
+        <div id="content-help" class="form-text">
+            Nagłówki w treści rozpoczynaj od H2, ponieważ tytuł artykułu stanowi już nagłówek H1.
+        </div>
+        <span asp-validation-for="Content" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Picture" class="form-label"></label>
+        <input asp-for="Picture" type="file" class="form-control"
+               accept=".jpg,.jpeg,.png,.gif,.webp"
+               aria-describedby="picture-help" />
+        <div id="picture-help" class="form-text">
+            Opcjonalna grafika główna tekstu. Formaty: JPEG, PNG, GIF, WebP.
+            Maksymalny rozmiar pliku: 5 MiB. Po błędzie zapisu wybierz plik ponownie.
+        </div>
+        <span asp-validation-for="Picture" class="text-danger"></span>
+    </div>
+
+    <div class="form-check mb-3">
+        <input asp-for="Active" class="form-check-input" />
+        <label asp-for="Active" class="form-check-label"></label>
+        <div class="form-text">
+            Odznacz, aby zapisać tekst bez publikowania.
+        </div>
+        <span asp-validation-for="Active" class="text-danger"></span>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">Dodaj tekst</button>
+        <a asp-action="MyTexts" class="btn btn-outline-secondary">Anuluj</a>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/lib/jodit/es2021/jodit.min.js"></script>
+    <script src="~/js/text-editor.js" asp-append-version="true"></script>
+}

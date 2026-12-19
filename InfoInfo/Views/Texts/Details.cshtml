@@ -140,7 +140,10 @@
             <p class="lead">@text.Summary</p>
             <hr />
 
-            <div class="article-content">@text.Content</div>
+            <div class="article-content" role="region"
+                 aria-label="Treść artykułu" tabindex="0">
+                @Html.Raw(text.Content)
+            </div>
         </div>
     </div>
 </article>
@@ -151,6 +154,7 @@
             <a asp-action="Index" class="btn btn-outline-primary">Lista tekstów</a>
             @if (canEdit)
             {
+                <a asp-action="Edit" asp-route-id="@text.TextId" class="btn btn-outline-secondary">Edytuj tekst</a>
                 <a asp-action="MyTexts" class="btn btn-outline-secondary">Moje teksty</a>
             }
         </nav>

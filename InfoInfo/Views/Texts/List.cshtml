@@ -2,11 +2,16 @@
 
 @{
     bool myTexts = ViewData["MyTexts"] is true;
+    bool isAdmin = User.IsInRole("admin");
 
     ViewData["Title"] = myTexts ? "Moje teksty" : "Lista tekstów";
 }
 
 <h1 class="text-primary">@ViewData["Title"]</h1>
+
+<p>
+    <a asp-action="Create" class="btn btn-primary">Dodaj tekst</a>
+</p>
 
 @if (!Model.Any())
 {
@@ -57,6 +62,21 @@ else
                                    aria-label="@($"Szczegóły: {item.Title}")">
                                     Szczegóły
                                 </a>
+                                <a asp-action="Edit"
+                                   asp-route-id="@item.TextId"
+                                   class="btn btn-outline-secondary btn-sm"
+                                   aria-label="@($"Edytuj: {item.Title}")">
+                                    Edytuj
+                                </a>
+                                @if (isAdmin)
+                                {
+                                    <a asp-action="Delete"
+                                       asp-route-id="@item.TextId"
+                                       class="btn btn-outline-danger btn-sm"
+                                       aria-label="@($"Usuń: {item.Title}")">
+                                        Usuń
+                                    </a>
+                                }
                             </div>
                         </td>
                     </tr>

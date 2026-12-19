@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using InfoInfo.Data;
 using InfoInfo.Infrastructure;
 using InfoInfo.Models;
@@ -12,11 +14,24 @@ namespace InfoInfo.Controllers
 {
     public class TextsController : Controller
     {
-        private readonly ApplicationDbContext _context;
+        private const long MaxFormSize = 6 * 1024 * 1024;
+        private const int ThumbnailDimension = 600;
 
-        public TextsController(ApplicationDbContext context)
+        private readonly ApplicationDbContext _context;
+        private readonly ImageFileUpload _imageFileUpload;
+        private readonly HtmlContentService _htmlContentService;
+        private readonly ILogger<TextsController> _logger;
+
+        public TextsController(
+            ApplicationDbContext context,
+            ImageFileUpload imageFileUpload,
+            HtmlContentService htmlContentService,
+            ILogger<TextsController> logger)
         {
             _context = context;
+            _imageFileUpload = imageFileUpload;
+            _htmlContentService = htmlContentService;
+            _logger = logger;
         }
 
         // GET: Texts
@@ -164,6 +179,11 @@ namespace InfoInfo.Controllers
             if (text is null || (!IsPublic(text) && !CanEdit(text)))
                 return NotFound();
 
+            if (!TrySanitizeStoredContent(text, out string content))
+                return StoredContentError();
+
+            text.Content = content;
+
             var ratings = text.Opinions
                 .Where(o => o.Rating.HasValue)
                 .Select(o => (int)o.Rating.GetValueOrDefault())
@@ -173,7 +193,7 @@ namespace InfoInfo.Controllers
             var model = new TextWithOpinions
             {
                 SelectedText = text,
-                ReadingTime = CalculateReadingTime(text.Content),
+                ReadingTime = _htmlContentService.CalculateReadingTime(content),
                 CommentsCount = text.Opinions.Count,
                 RatingsCount = ratings.Count,
                 AverageRating = ratings.Count == 0 ? 0f : (float)ratings.Average(),
@@ -186,123 +206,392 @@ namespace InfoInfo.Controllers
         }
 
         // GET: Texts/Create
-        public IActionResult Create()
+        [HttpGet]
+        [Authorize(Roles = "admin,author")]
+        public async Task<IActionResult> Create(CancellationToken cancellationToken)
         {
-            return View();
+            await PrepareCategoriesAsync(null, null, cancellationToken);
+            return View(new TextCreateViewModel());
         }
 
         // POST: Texts/Create
         [HttpPost]
+        [Authorize(Roles = "admin,author")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("TextId,Title,Summary,Keywords,Content,Graphic,Active,AddedDate,CategoryId,Category,UserId,Author,Opinions")] Text text)
+        [RequestSizeLimit(MaxFormSize)]
+        [RequestFormLimits(
+            ValueLengthLimit = 400_000,
+            ValueCountLimit = 64,
+            MultipartBodyLengthLimit = MaxFormSize)]
+        public async Task<IActionResult> Create(
+            TextCreateViewModel model,
+            CancellationToken cancellationToken)
         {
-            if (ModelState.IsValid)
+            string? userId = CurrentUserId();
+            if (userId is null || !await UserExistsAsync(userId, cancellationToken))
+                return Forbid();
+
+            model.Content = ValidateContent(model.Content);
+            await ValidateCategoryAsync(model.CategoryId, null, cancellationToken);
+
+            if (!ModelState.IsValid || model.CategoryId is null)
             {
-                _context.Add(text);
-                await _context.SaveChangesAsync();
-                return RedirectToAction(nameof(Index));
+                await PrepareCategoriesAsync(model.CategoryId, null, cancellationToken);
+                return View(model);
             }
-            return View(text);
+
+            string? graphic = null;
+            if (model.Picture is not null)
+            {
+                var upload = await _imageFileUpload.SendFileAsync(
+                    model.Picture,
+                    "img",
+                    ThumbnailDimension,
+                    cancellationToken);
+                if (!upload.Success)
+                {
+                    ModelState.AddModelError(nameof(model.Picture), upload.Error);
+                    await PrepareCategoriesAsync(model.CategoryId, null, cancellationToken);
+                    return View(model);
+                }
+                graphic = upload.Name;
+            }
+
+            var text = new Text
+            {
+                Title = model.Title.Trim(),
+                Summary = model.Summary.Trim(),
+                Keywords = model.Keywords?.Trim() ?? string.Empty,
+                Content = model.Content,
+                Graphic = graphic,
+                Active = model.Active,
+                CategoryId = model.CategoryId.Value,
+                UserId = userId,
+                AddedDate = DateTime.UtcNow
+            };
+            _context.Texts.Add(text);
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex)
+            {
+                _logger.LogError(ex, "Nie udało się zapisać nowego tekstu.");
+                if (graphic is not null)
+                    await TryDeleteUnusedGraphicAsync(graphic, cancellationToken);
+                ModelState.AddModelError(string.Empty, "Nie udało się zapisać tekstu. Spróbuj ponownie.");
+                await PrepareCategoriesAsync(model.CategoryId, null, cancellationToken);
+                return View(model);
+            }
+
+            return RedirectToAction(nameof(Details), new { id = text.TextId });
         }
 
         // GET: Texts/Edit/5
-        public async Task<IActionResult> Edit(int? id)
+        [HttpGet]
+        [Authorize(Roles = "admin,author")]
+        public async Task<IActionResult> Edit(int? id, CancellationToken cancellationToken)
         {
-            if (id == null)
-            {
+            if (id is null || id <= 0)
                 return NotFound();
-            }
 
-            var text = await _context.Texts.FindAsync(id);
-            if (text == null)
-            {
+            var text = await _context.Texts.AsNoTracking()
+                .FirstOrDefaultAsync(t => t.TextId == id.Value, cancellationToken);
+            if (text is null || !CanEdit(text))
                 return NotFound();
-            }
-            return View(text);
+
+            if (!TrySanitizeStoredContent(text, out string content))
+                return StoredContentError();
+
+            var model = new TextEditViewModel
+            {
+                TextId = text.TextId,
+                Title = text.Title,
+                Summary = text.Summary,
+                Keywords = text.Keywords,
+                Content = content,
+                CurrentGraphic = text.Graphic,
+                Active = text.Active,
+                CategoryId = text.CategoryId
+            };
+            await PrepareCategoriesAsync(model.CategoryId, text.CategoryId, cancellationToken);
+            return View(model);
         }
 
         // POST: Texts/Edit/5
         [HttpPost]
+        [Authorize(Roles = "admin,author")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(int? id, [Bind("TextId,Title,Summary,Keywords,Content,Graphic,Active,AddedDate,CategoryId,Category,UserId,Author,Opinions")] Text text)
+        [RequestSizeLimit(MaxFormSize)]
+        [RequestFormLimits(
+            ValueLengthLimit = 400_000,
+            ValueCountLimit = 64,
+            MultipartBodyLengthLimit = MaxFormSize)]
+        public async Task<IActionResult> Edit(
+            [FromRoute] int id,
+            TextEditViewModel model,
+            CancellationToken cancellationToken)
         {
-            if (id != text.TextId)
-            {
+            if (id <= 0 || id != model.TextId)
+                return BadRequest();
+
+            var text = await _context.Texts.FirstOrDefaultAsync(
+                t => t.TextId == id,
+                cancellationToken);
+            if (text is null || !CanEdit(text))
                 return NotFound();
+
+            string? userId = CurrentUserId();
+            if (userId is null || !await UserExistsAsync(userId, cancellationToken))
+                return Forbid();
+
+            int oldCategory = text.CategoryId;
+            string? oldGraphic = text.Graphic;
+            model.CurrentGraphic = oldGraphic;
+
+            model.Content = ValidateContent(model.Content);
+            await ValidateCategoryAsync(model.CategoryId, oldCategory, cancellationToken);
+
+            if (!ModelState.IsValid || model.CategoryId is null)
+            {
+                await PrepareCategoriesAsync(model.CategoryId, oldCategory, cancellationToken);
+                return View(model);
             }
 
-            if (ModelState.IsValid)
+            string? newGraphic = oldGraphic;
+            if (model.Picture is not null)
             {
-                try
+                var upload = await _imageFileUpload.SendFileAsync(
+                    model.Picture,
+                    "img",
+                    ThumbnailDimension,
+                    cancellationToken);
+                if (!upload.Success)
                 {
-                    _context.Update(text);
-                    await _context.SaveChangesAsync();
+                    ModelState.AddModelError(nameof(model.Picture), upload.Error);
+                    await PrepareCategoriesAsync(model.CategoryId, oldCategory, cancellationToken);
+                    return View(model);
                 }
-                catch (DbUpdateConcurrencyException)
-                {
-                    if (!TextExists(text.TextId))
-                    {
-                        return NotFound();
-                    }
-                    else
-                    {
-                        throw;
-                    }
-                }
-                return RedirectToAction(nameof(Index));
+                newGraphic = upload.Name;
             }
-            return View(text);
+            else if (model.RemoveGraphic)
+            {
+                newGraphic = null;
+            }
+
+            // Encja jest śledzona przez EF Core. Nie wywołujemy Update().
+            text.Title = model.Title.Trim();
+            text.Summary = model.Summary.Trim();
+            text.Keywords = model.Keywords?.Trim() ?? string.Empty;
+            text.Content = model.Content;
+            text.Graphic = newGraphic;
+            text.Active = model.Active;
+            text.CategoryId = model.CategoryId.Value;
+            // UserId i AddedDate pozostają bez zmian.
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                _logger.LogWarning(ex, "Konflikt podczas edycji tekstu {TextId}.", id);
+                if (!string.IsNullOrWhiteSpace(newGraphic) &&
+                    !string.Equals(oldGraphic, newGraphic, StringComparison.Ordinal))
+                {
+                    await TryDeleteUnusedGraphicAsync(newGraphic, cancellationToken);
+                }
+                return Conflict("Tekst został zmieniony lub usunięty. Otwórz formularz ponownie.");
+            }
+            catch (DbUpdateException ex)
+            {
+                _logger.LogError(ex, "Nie udało się zmienić tekstu {TextId}.", id);
+                ModelState.AddModelError(string.Empty, "Nie udało się zapisać zmian. Spróbuj ponownie.");
+                await PrepareCategoriesAsync(model.CategoryId, oldCategory, cancellationToken);
+                return View(model);
+            }
+
+            if (!string.IsNullOrWhiteSpace(oldGraphic) &&
+                !string.Equals(oldGraphic, newGraphic, StringComparison.Ordinal))
+            {
+                await TryDeleteUnusedGraphicAsync(oldGraphic, cancellationToken);
+            }
+
+            return RedirectToAction(nameof(Details), new { id });
         }
 
         // GET: Texts/Delete/5
-        public async Task<IActionResult> Delete(int? id)
+        [HttpGet]
+        [Authorize(Roles = "admin")]
+        public async Task<IActionResult> Delete(int? id, CancellationToken cancellationToken)
         {
-            if (id == null)
-            {
+            if (id is null || id <= 0)
                 return NotFound();
-            }
 
-            var text = await _context.Texts
-                .FirstOrDefaultAsync(m => m.TextId == id);
-            if (text == null)
-            {
-                return NotFound();
-            }
+            var text = await _context.Texts.AsNoTracking()
+                .Include(t => t.Author)
+                .Include(t => t.Category)
+                .FirstOrDefaultAsync(t => t.TextId == id.Value, cancellationToken);
 
-            return View(text);
+            return text is null ? NotFound() : View(text);
         }
 
-        // POST: Texts/Delete/5
+        // POST: Texts/Delete/5 – wyłącznie administrator.
         [HttpPost, ActionName("Delete")]
+        [Authorize(Roles = "admin")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> DeleteConfirmed(int? id)
+        public async Task<IActionResult> DeleteConfirmed(
+            [FromRoute] int id,
+            CancellationToken cancellationToken)
         {
-            var text = await _context.Texts.FindAsync(id);
-            if (text != null)
+            if (id <= 0)
+                return BadRequest();
+
+            var text = await _context.Texts.FirstOrDefaultAsync(
+                t => t.TextId == id,
+                cancellationToken);
+            if (text is null)
+                return NotFound();
+
+            string? oldGraphic = text.Graphic;
+            _context.Texts.Remove(text);
+
+            try
             {
-                _context.Texts.Remove(text);
+                // Opinie są usuwane kaskadowo zgodnie z konfiguracją EF Core.
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                _logger.LogWarning(ex, "Konflikt podczas usuwania tekstu {TextId}.", id);
+                return Conflict("Tekst został zmieniony lub usunięty.");
+            }
+            catch (DbUpdateException ex)
+            {
+                _logger.LogError(ex, "Nie udało się usunąć tekstu {TextId}.", id);
+                return Problem(statusCode: 500, detail: "Nie udało się usunąć tekstu.");
             }
 
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(Index));
+            if (!string.IsNullOrWhiteSpace(oldGraphic))
+            {
+                await TryDeleteUnusedGraphicAsync(oldGraphic, cancellationToken);
+            }
+
+            return RedirectToAction(nameof(List));
         }
 
-        private bool TextExists(int? id)
+        private async Task PrepareCategoriesAsync(
+            int? selectedId,
+            int? currentId,
+            CancellationToken cancellationToken)
         {
-            return _context.Texts.Any(e => e.TextId == id);
+            var categories = await _context.Categories.AsNoTracking()
+                .Where(c => c.Active || c.CategoryId == currentId)
+                .OrderBy(c => c.Name)
+                .ThenBy(c => c.CategoryId)
+                .ToListAsync(cancellationToken);
+
+            ViewData["CategoryId"] = new SelectList(
+                categories.Select(c => new
+                {
+                    c.CategoryId,
+                    Name = c.Active ? c.Name : c.Name + " (nieaktywna)"
+                }),
+                "CategoryId",
+                "Name",
+                selectedId);
+        }
+
+        private Task<bool> UserExistsAsync(string userId, CancellationToken cancellationToken) =>
+            _context.Users.AnyAsync(u => u.Id == userId, cancellationToken);
+
+        private async Task ValidateCategoryAsync(
+            int? selectedId,
+            int? currentId,
+            CancellationToken cancellationToken)
+        {
+            if (selectedId is null || selectedId <= 0)
+                return; // Required i Range obsługują te przypadki.
+
+            if (!await _context.Categories.AnyAsync(
+                c => c.CategoryId == selectedId.Value &&
+                     (c.Active || c.CategoryId == currentId),
+                cancellationToken))
+            {
+                ModelState.AddModelError(
+                    nameof(TextCreateViewModel.CategoryId),
+                    "Wybrana kategoria nie istnieje lub jest nieaktywna.");
+            }
+        }
+
+        private string ValidateContent(string? html)
+        {
+            const string key = nameof(TextCreateViewModel.Content);
+            string content;
+
+            try
+            {
+                content = _htmlContentService.Sanitize(html);
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                ModelState.SetModelValue(key, string.Empty, string.Empty);
+                ModelState.AddModelError(key, "Treść artykułu jest zbyt długa.");
+                return string.Empty;
+            }
+
+            ModelState.SetModelValue(key, content, content);
+
+            if (!_htmlContentService.HasMeaningfulContent(content) &&
+                (ModelState[key]?.Errors.Count ?? 0) == 0)
+            {
+                ModelState.AddModelError(key, "Treść artykułu nie może być pusta.");
+            }
+
+            return content;
+        }
+
+        private bool TrySanitizeStoredContent(Text text, out string content)
+        {
+            try
+            {
+                content = _htmlContentService.Sanitize(text.Content);
+                return true;
+            }
+            catch (ArgumentOutOfRangeException ex)
+            {
+                _logger.LogWarning(ex, "Zbyt długa treść zapisanego tekstu {TextId}.", text.TextId);
+                content = string.Empty;
+                return false;
+            }
+        }
+
+        private IActionResult StoredContentError() => Problem(
+            statusCode: 422,
+            detail: "Nie można bezpiecznie przetworzyć zapisanej treści. Skontaktuj się z administratorem.");
+
+        private async Task TryDeleteUnusedGraphicAsync(
+            string fileName,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                if (!await _context.Texts.AsNoTracking()
+                    .AnyAsync(t => t.Graphic == fileName, cancellationToken))
+                {
+                    _imageFileUpload.DeleteFile(fileName, "img");
+                }
+            }
+            catch (Exception ex)
+            {
+                // Błąd konserwacji pliku nie zmienia wyniku operacji w bazie.
+                _logger.LogWarning(ex, "Nie udało się zweryfikować użycia grafiki {FileName}.", fileName);
+            }
         }
 
         private IQueryable<Text> PublicTexts() => _context.Texts.AsNoTracking()
             .Where(t => t.Active && t.Category != null && t.Category.Active);
-
-        // Szacunkowy czas czytania zwykłego tekstu (200 słów na minutę).
-        private static int CalculateReadingTime(string content)
-        {
-            int wordCount = content.Split((char[]?)null,
-                StringSplitOptions.RemoveEmptyEntries).Length;
-
-            return (int)Math.Ceiling(wordCount / 200.0);
-        }
 
         private static string? NormalizeFilter(string? value) =>
             string.IsNullOrWhiteSpace(value) ? null : value.Trim();

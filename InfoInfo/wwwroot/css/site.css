@@ -33,8 +33,41 @@ h1, h2, h3, h4, h5, h6 {
 
 .article-content {
   line-height: 1.6;
-  white-space: pre-wrap;
+  white-space: normal;
   overflow-wrap: anywhere;
+  overflow-x: auto;
+}
+
+.article-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+.article-content table {
+  width: 100%;
+  margin-bottom: 1rem;
+  border-collapse: collapse;
+}
+
+.article-content th,
+.article-content td {
+  padding: 0.5rem;
+  border: 1px solid #dee2e6;
+  vertical-align: top;
+}
+
+.article-content pre {
+  padding: 0.75rem 1rem;
+  background-color: #f8f9fa;
+  border: 1px solid #dee2e6;
+  border-radius: 0.375rem;
+  overflow-x: auto;
+}
+
+.article-content blockquote {
+  padding-left: 1rem;
+  border-left: 4px solid #dee2e6;
+  color: #495057;
 }
 
 .opinion-body {

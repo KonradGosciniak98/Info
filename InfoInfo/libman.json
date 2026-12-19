@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "defaultProvider": "unpkg",
+  "libraries": [
+    {
+      "library": "jodit@4.21.1",
+      "destination": "wwwroot/lib/jodit/",
+      "files": [
+        "LICENSE.txt",
+        "es2021/jodit.min.js",
+        "es2021/jodit.min.css"
+      ]
+    }
+  ]
+}
