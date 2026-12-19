@@ -104,17 +104,42 @@ namespace InfoInfo.Controllers
             return View(model);
         }
 
-        // GET: Texts/List
+        // GET: Texts/List – lista administracyjna.
+        [HttpGet]
+        [Authorize(Roles = "admin")]
         public async Task<IActionResult> List(CancellationToken cancellationToken)
         {
-            var texts = await PublicTexts()
-                .Include(t => t.Category)
+            var texts = await _context.Texts.AsNoTracking()
                 .Include(t => t.Author)
+                .Include(t => t.Category)
                 .OrderByDescending(t => t.AddedDate)
                 .ThenByDescending(t => t.TextId)
                 .ToListAsync(cancellationToken);
 
             return View(texts);
+        }
+
+        // GET: Texts/MyTexts – własne teksty, także nieopublikowane.
+        [HttpGet]
+        [Authorize(Roles = "admin,author")]
+        public async Task<IActionResult> MyTexts(CancellationToken cancellationToken)
+        {
+            string? userId = CurrentUserId();
+
+            if (userId is null)
+                return Forbid();
+
+            var texts = await _context.Texts.AsNoTracking()
+                .Where(t => t.UserId == userId)
+                .Include(t => t.Author)
+                .Include(t => t.Category)
+                .OrderByDescending(t => t.AddedDate)
+                .ThenByDescending(t => t.TextId)
+                .ToListAsync(cancellationToken);
+
+            ViewData["MyTexts"] = true;
+
+            return View("List", texts);
         }
 
         // GET: Texts/Details/5
