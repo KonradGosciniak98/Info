@@ -5,16 +5,101 @@
 }
 
 <h1 class="text-primary">@ViewData["Title"]</h1>
-@if (!Model.Any())
-{
-    <p>Brak tekstów do wyświetlenia.</p>
-}
-else
-{
-    <ul>
-        @foreach (var item in Model)
+
+<div class="row g-3">
+
+    <!-- Wyszukiwarka tekstów -->
+    <aside class="col-12 col-xl-3">
+
+        <h2 class="h5">Wyszukiwanie tekstów</h2>
+
+        <p>
+            Formularz wyszukiwania przygotujemy
+            w dalszej części modułu.
+        </p>
+
+    </aside>
+
+    <!-- Lista artykułów -->
+    <section class="col-12 col-xl-9"
+             aria-labelledby="results-heading">
+
+        <h2 id="results-heading" class="h5">Artykuły</h2>
+
+        @if (!Model.Any())
         {
-            <li><a asp-action="Details" asp-route-id="@item.TextId">@item.Title</a></li>
+            <div class="alert alert-info">
+                Brak tekstów do wyświetlenia.
+                Zmień kryteria wyszukiwania.
+            </div>
         }
-    </ul>
-}
+        else
+        {
+            foreach (var item in Model)
+            {
+                // Określenie ścieżki do grafiki
+                string imagePath =
+                    string.IsNullOrWhiteSpace(item.Graphic)
+                    ? $"~/img/mini/{item.CategoryId}.jpg"
+                    : $"~/img/mini/{item.Graphic}";
+
+                <article class="card mb-3 shadow-sm">
+
+                    <div class="row g-0">
+
+                        <!-- Grafika artykułu -->
+                        <div class="col-md-4">
+
+                            <img src="@Url.Content(imagePath)"
+                                 class="img-fluid rounded"
+                                 alt=""
+                                 loading="lazy" />
+
+                        </div>
+
+                        <!-- Informacje o artykule -->
+                        <div class="col-md-8">
+
+                            <div class="card-body">
+
+                                <h3 class="h5 card-title text-primary">
+                                    @item.Title
+                                </h3>
+
+                                <p class="small text-muted mb-2">
+                                    Kategoria:
+                                    @(item.Category?.Name ?? "Brak kategorii")
+                                    <br />
+
+                                    Autor:
+                                    @(item.Author?.FullName ?? "Brak autora")
+                                    <br />
+
+                                    Data dodania:
+                                    @item.AddedDate.ToString("dd.MM.yyyy")
+                                </p>
+
+                                <p class="card-text">
+                                    @item.Summary
+                                </p>
+
+                                <a asp-action="Details"
+                                   asp-route-id="@item.TextId"
+                                   class="btn btn-outline-primary"
+                                   aria-label="@($"Czytaj: {item.Title}")">
+                                    Czytaj
+                                </a>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </article>
+            }
+        }
+
+    </section>
+
+</div>
